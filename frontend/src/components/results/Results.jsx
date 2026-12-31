@@ -1,4 +1,4 @@
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { CircleCheck, Globe, Info, LoaderCircle, ShieldOff, Sparkles } from 'lucide-react';
 import { Alert } from '@/components/ui/alert.jsx';
 import { Button } from '@/components/ui/button.jsx';
@@ -334,21 +334,25 @@ function useManualChecks(scanId) {
       return new Set();
     }
   });
-  const toggle = useCallback(
-    (ruleId) =>
-      setChecked((prev) => {
-        const next = new Set(prev);
-        if (next.has(ruleId)) next.delete(ruleId);
-        else next.add(ruleId);
-        try {
-          if (canRememberChecks(scanId)) localStorage.setItem(key, JSON.stringify([...next]));
-        } catch {
-          /* private mode: the checklist still works for this visit */
-        }
-        return next;
-      }),
-    [key, scanId],
-  );
+  function toggle(ruleId, enabled) {
+    function applyEdit(previous) {
+      const next = new Set(previous);
+      if (enabled) next.add(ruleId);
+      else next.delete(ruleId);
+      return next;
+    }
+
+    setChecked(applyEdit);
+    if (!canRememberChecks(scanId)) return;
+    try {
+      // The visible checklist may include private edits made while history was paused.
+      const saved = applyEdit(JSON.parse(localStorage.getItem(key) ?? '[]'));
+      if (saved.size) localStorage.setItem(key, JSON.stringify([...saved]));
+      else localStorage.removeItem(key);
+    } catch {
+      /* private mode: the checklist still works for this visit */
+    }
+  }
   return [checked, toggle];
 }
 
@@ -782,7 +786,7 @@ function IssueSections({
                       type="checkbox"
                       className="size-4 accent-[var(--primary)]"
                       checked={manualChecked.has(group.ruleId)}
-                      onChange={() => toggleManual(group.ruleId)}
+                      onChange={(event) => toggleManual(group.ruleId, event.target.checked)}
                     />
                     I checked this by hand<span className="sr-only">: {group.items[0].title}</span>
                   </label>

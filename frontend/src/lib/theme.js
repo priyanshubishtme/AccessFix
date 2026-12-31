@@ -6,8 +6,12 @@ const MODES = ['system', 'light', 'dark'];
 export function readTheme() {
   const fromQuery = new URLSearchParams(window.location.search).get('theme');
   if (MODES.includes(fromQuery)) return fromQuery;
-  const stored = window.localStorage.getItem(KEY);
-  return MODES.includes(stored) ? stored : 'system';
+  try {
+    const stored = window.localStorage.getItem(KEY);
+    return MODES.includes(stored) ? stored : 'system';
+  } catch {
+    return 'system';
+  }
 }
 
 export function paletteFor(mode, systemDark = false) {
@@ -34,6 +38,10 @@ export function applyTheme(mode) {
 
 /** Remember a choice the person made with the theme control. */
 export function saveTheme(mode) {
-  window.localStorage.setItem(KEY, mode);
+  try {
+    window.localStorage.setItem(KEY, mode);
+  } catch {
+    // The current theme still works without persistence.
+  }
   return applyTheme(mode);
 }

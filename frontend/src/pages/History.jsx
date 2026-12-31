@@ -1,6 +1,14 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { listScans } from '@/lib/api.js';
-import { loadHistory } from '@/lib/historyStore.js';
+import { Button } from '@/components/ui/button.jsx';
+import { Dialog } from '@/components/ui/dialog.jsx';
+import {
+  clearHistory,
+  hasManualChecks,
+  historyState,
+  setHistoryPaused,
+  watchHistory,
+} from '@/lib/historyStore.js';
 import { Link } from '@/lib/Link.jsx';
 import { ruleText } from '@/lib/rules.js';
 import { formatScore } from '@/lib/score.js';
@@ -25,10 +33,21 @@ function frequentIssues(scans) {
     .slice(0, 6);
 }
 
+function siteName(scan) {
+  try {
+    return new URL(scan?.page?.finalUrl || scan?.input?.url).hostname;
+  } catch {
+    return '';
+  }
+}
+
 function HistoryList({ entries, query, sort }) {
   const q = query.trim().toLowerCase();
   const filtered = q
-    ? entries.filter((e) => e.title.toLowerCase().includes(q) || e.id.toLowerCase().includes(q))
+    ? entries.filter(
+        (e) =>
+          e.title.toLowerCase().includes(q) || e.site.includes(q) || e.id.toLowerCase().includes(q),
+      )
     : entries;
   const ordered = [...filtered].sort((a, b) => {
     if (sort === 'oldest') return String(a.when).localeCompare(String(b.when));
@@ -48,7 +67,7 @@ function HistoryList({ entries, query, sort }) {
             <div className="min-w-0">
               <p className="truncate font-medium">{e.title}</p>
               <p className="text-sm text-muted-foreground">
-                {e.inputType === 'url' ? 'URL' : 'HTML'}
+                {e.inputType === 'url' ? 'URL' : e.inputType === 'html' ? 'HTML' : 'Scan'}
                 {e.standard ? ` · ${e.standard}` : ''}
                 {e.when ? ` · ${new Date(e.when).toLocaleString()}` : ''}
                 {rules != null ? ` · ${rules} failing ${rules === 1 ? 'rule' : 'rules'}` : ''}
@@ -64,6 +83,7 @@ function HistoryList({ entries, query, sort }) {
               </p>
               <Link
                 href={`/scans/${e.id}/report`}
+                aria-label={`Open report for ${e.title} (scan ${e.id.slice(-6)})`}
                 className="text-sm font-medium text-link underline"
               >
                 Open report
@@ -77,18 +97,59 @@ function HistoryList({ entries, query, sort }) {
 }
 
 export function History() {
-  const stored = useMemo(() => loadHistory(), []);
+  const [{ entries: stored, paused, temporary }, setHistory] = useState(historyState);
+  const [hasChecks, setHasChecks] = useState(hasManualChecks);
+  const [confirming, setConfirming] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [clearFailed, setClearFailed] = useState(false);
+  const heading = useRef(null);
+  const close = useCallback(() => setConfirming(false), []);
   const [scans, setScans] = useState([]);
   const [error, setError] = useState(null);
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState('newest');
 
+  function refresh() {
+    setHistory(historyState());
+    setHasChecks(hasManualChecks());
+    setScans([]);
+    setError(null);
+    setClearFailed(false);
+  }
+
+  useEffect(
+    () =>
+      watchHistory(() => {
+        refresh();
+        setNotice('History updated in another tab.');
+        setConfirming(false);
+      }),
+    [],
+  );
+
+  function clear() {
+    const cleared = clearHistory();
+    refresh();
+    close();
+    setQuery('');
+    setClearFailed(!cleared);
+    setNotice(cleared ? 'Scan history cleared in this browser.' : '');
+    heading.current?.focus();
+  }
+
   useEffect(() => {
     const ids = stored.map((e) => e.id);
     if (!ids.length) return;
-    listScans(ids)
-      .then((body) => setScans(body.scans ?? []))
-      .catch((err) => setError(err));
+    const controller = new AbortController();
+    const { signal } = controller;
+    listScans(ids, signal)
+      .then((body) => {
+        if (!signal.aborted) setScans(body.scans ?? []);
+      })
+      .catch(() => {
+        if (!signal.aborted) setError('Could not refresh reports. Showing local history.');
+      });
+    return () => controller.abort();
   }, [stored]);
 
   const live = new Map(scans.map((s) => [s.id, s]));
@@ -99,9 +160,13 @@ export function History() {
       when: s?.createdAt ?? e.createdAt ?? e.when ?? '',
       score: s?.score?.value ?? e.score ?? null,
       after: e.after ?? null,
-      title: s?.page?.title || s?.page?.finalUrl || s?.input?.url || e.label || 'Pasted HTML',
+      site: siteName(s),
+      title:
+        s?.page?.title ||
+        siteName(s) ||
+        (s?.input?.type === 'html' ? 'Pasted HTML' : `Scan ${e.id.slice(-6)}`),
       violations: s?.violations ?? null,
-      inputType: s?.input?.type ?? 'html',
+      inputType: s?.input?.type ?? e.inputType,
       standard: s?.score?.standard ?? null,
       verified: e.after ?? null,
     };
@@ -138,17 +203,80 @@ export function History() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Scan history</h1>
+        <h1 ref={heading} tabIndex={-1} className="text-2xl font-semibold tracking-tight">
+          Scan history
+        </h1>
         <p className="mt-1 max-w-[75ch] text-base leading-7 text-muted-foreground">
-          This list is stored in this browser. Sign in to keep scans on your account as well. The
-          server will not list anyone else’s work. Shared report links still work for anyone who has
-          the id, and expire after 30 days. Scores from different WCAG targets or crawl scopes are
-          not comparable.
+          This browser remembers up to 50 scan IDs, dates, input types and scores. Anyone using this
+          browser may be able to open those reports. Clearing history leaves server reports and
+          shared links unchanged. Scores from different WCAG targets or crawl scopes are not
+          comparable.
         </p>
+        <div className="mt-3 flex flex-wrap items-center gap-4">
+          <label className="inline-flex min-h-10 items-center gap-2">
+            <input
+              type="checkbox"
+              checked={paused}
+              onChange={(event) => {
+                const checked = event.target.checked;
+                setHistoryPaused(checked);
+                const next = historyState();
+                setHistory((prev) => ({ ...next, entries: prev.entries }));
+                setNotice(
+                  checked
+                    ? 'New scans and manual checklists will not be saved to history.'
+                    : 'History recording resumed.',
+                );
+              }}
+            />
+            Pause scan history
+          </label>
+          {(stored.length > 0 || hasChecks || clearFailed) && (
+            <Button variant="outline" onClick={() => setConfirming(true)}>
+              Clear history
+            </Button>
+          )}
+        </div>
+        <p role="status" className="text-sm">
+          {notice}
+        </p>
+        {temporary && (
+          <p role="status" className="text-sm text-muted-foreground">
+            Browser storage is full or unavailable. Changes may only last in this tab. Older records
+            may remain on this device.
+          </p>
+        )}
+        {clearFailed && (
+          <p role="alert">
+            Could not clear browser storage. Saved scans may still be on this device.
+          </p>
+        )}
+        <Dialog
+          open={confirming}
+          onClose={close}
+          labelledBy="clear-title"
+          describedBy="clear-description"
+          className="max-w-md"
+        >
+          <h2 id="clear-title" className="text-lg font-semibold">
+            Clear all scan history?
+          </h2>
+          <p id="clear-description" className="my-4">
+            This removes all {stored.length} saved {stored.length === 1 ? 'scan' : 'scans'} from
+            this browser, including filtered results, and removes local manual checklists. Server
+            reports and shared links remain available. This cannot be undone.
+          </p>
+          <div className="flex flex-wrap justify-end gap-3">
+            <Button variant="outline" onClick={close}>
+              Cancel
+            </Button>
+            <Button onClick={clear}>Clear history</Button>
+          </div>
+        </Dialog>
       </div>
       {error && (
         <p className="text-critical" role="alert">
-          {error.message}
+          {error}
         </p>
       )}
       {entries.length === 0 ? (
@@ -243,7 +371,7 @@ export function History() {
                     value={query}
                     onChange={(event) => setQuery(event.target.value)}
                     className="mt-1 block min-h-10 rounded-md border bg-background px-3 text-sm"
-                    placeholder="Name or URL"
+                    placeholder="Title, host or scan ID"
                   />
                 </label>
                 <label className="text-sm">

@@ -398,6 +398,21 @@ describe('error states', () => {
   });
 });
 
+it('shows completed scans even when saving browser history exceeds quota', async () => {
+  vi.stubGlobal('fetch', mockApi());
+  const write = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new DOMException('Full', 'QuotaExceededError');
+  });
+  try {
+    renderApp();
+    await pasteAndScan();
+    expect(await screen.findByRole('button', { name: 'Suggest fixes' })).toBeInTheDocument();
+    expect(write).toHaveBeenCalledWith('accessfix.history.v1', expect.any(String));
+  } finally {
+    write.mockRestore();
+  }
+});
+
 describe('repairs', () => {
   it('suggests fixes, shows a verified diff, then applies and raises the score', async () => {
     const fetch = mockApi();

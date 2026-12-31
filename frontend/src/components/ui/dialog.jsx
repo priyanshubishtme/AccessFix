@@ -10,6 +10,7 @@ export function Dialog({
   open,
   onClose,
   labelledBy,
+  describedBy,
   label,
   fullScreen = false,
   children,
@@ -76,6 +77,7 @@ export function Dialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby={labelledBy}
+        aria-describedby={describedBy}
         aria-label={label}
         tabIndex={-1}
         className={cn(

@@ -6,7 +6,7 @@ import { ErrorPanel } from '@/components/ErrorPanel.jsx';
 import { useRepairs } from '@/hooks/useRepairs.js';
 import { useSeverityParam } from '@/hooks/useSeverityParam.js';
 import { getScan, pagesZipUrl } from '@/lib/api.js';
-import { updateHistory } from '@/lib/historyStore.js';
+import { canRememberChecks, updateHistory } from '@/lib/historyStore.js';
 import { Link } from '@/lib/Link.jsx';
 import { visualOn } from '@/lib/flags.js';
 import { buildPreviewModel, scrollIssueIntoPane } from '@/lib/markLayout.js';
@@ -341,13 +341,13 @@ function useManualChecks(scanId) {
         if (next.has(ruleId)) next.delete(ruleId);
         else next.add(ruleId);
         try {
-          localStorage.setItem(key, JSON.stringify([...next]));
+          if (canRememberChecks(scanId)) localStorage.setItem(key, JSON.stringify([...next]));
         } catch {
           /* private mode: the checklist still works for this visit */
         }
         return next;
       }),
-    [key],
+    [key, scanId],
   );
   return [checked, toggle];
 }

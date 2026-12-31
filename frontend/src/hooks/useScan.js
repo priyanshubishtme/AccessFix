@@ -38,7 +38,7 @@ export function useScan({ pollMs = POLL_MS } = {}) {
               id: scan.id,
               createdAt: scan.createdAt,
               score: scan.score?.value ?? null,
-              label: scan.page?.title || (scan.input.type === 'url' ? scan.input.url : 'Pasted HTML'),
+              inputType: scan.input?.type,
             });
             setState({ phase: 'done', scan, error: null });
             return;

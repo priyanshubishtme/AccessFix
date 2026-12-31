@@ -230,7 +230,7 @@ See [docs/03-architecture.md](docs/03-architecture.md), [docs/10-deploy.md](docs
 
 ## Project history
 
-AccessFix grew from hackathon problem PS 11, Web Accessibility Auditor + Fix-Suggester. The [PS 11 edition](https://github.com/priyanshubishtme/zen-coders) preserves a separate implementation.
+AccessFix grew from hackathon problem PS 11, Web Accessibility Auditor + Fix-Suggester. The [PS 11 edition](https://github.com/priyanshubishtme/accessfix-ps11) preserves a separate implementation.
 
 ## License
 

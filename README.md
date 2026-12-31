@@ -178,6 +178,7 @@ again before scanning after a reload.
 - Treat scan IDs as sensitive. Anyone with access to the browser may be able to open saved reports.
 - **Clear history** removes the entire local list and manual checklists, including filtered-out
   scans. The confirmation starts on **Cancel**. Press **Escape** to dismiss it.
+  Open results tabs also reset their checklists when history is cleared.
   Clearing keeps your theme and pause preference. It does not delete server data or revoke links.
 
 ## Persistence and the LLM

@@ -128,7 +128,7 @@ export function createRepairFlow({ repo, sourceCache, verifier, logger, emptyTok
       const naive = naiveEstimateTokens(wanted);
       let updated = proposed;
       let llmRes = null;
-      if (useLlm && llm?.enabled) {
+      if (useLlm === true && llm?.enabled) {
         const ctx = createContext({ source: cached.source, scan });
         const model = config?.LLM_MODEL_CHEAP || 'default';
         const tasks = buildLlmTasks(updated, { ctx, cached, model });

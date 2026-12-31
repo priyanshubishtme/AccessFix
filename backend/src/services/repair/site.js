@@ -94,7 +94,7 @@ export async function proposeAcrossPages({
 
   let llmRes = null;
   const taskLists = [];
-  if (useLlm && llm?.enabled) {
+  if (useLlm === true && llm?.enabled) {
     for (const item of prepared) {
       taskLists.push(buildTasks(item.repairs, { ctx: item.ctx, cached: item.cached, model, byPattern: true }));
     }

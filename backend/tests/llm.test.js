@@ -1,6 +1,7 @@
 import pino from 'pino';
 import request from 'supertest';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { proposeAcrossPages } from '../src/services/repair/site.js';
 import { CreateRepairsBody } from '../src/schemas/api.js';
 import { UsageResponse } from '../src/schemas/index.js';
 import { loadConfig } from '../src/config/env.js';
@@ -215,6 +216,33 @@ describe('LLM gateway', () => {
 });
 
 describe('repair flow with LLM', () => {
+  it.each(['false', 'true', 1])('rejects non-boolean consent (%j) in direct repair calls', async (useLlm) => {
+    const { orch } = setup({ env: { LLM_PROVIDER: 'mock' } });
+    const id = await scanned(orch);
+    const result = await orch.proposeRepairs(id, { useLlm });
+    expect(result.tokenUsage.calls).toBe(0);
+    expect(result.repairs.find((r) => r.ruleId === 'image-alt').strategy).toBe('template');
+  });
+
+  it.each([
+    ['false', 0],
+    [true, 1],
+  ])('only prepares site content for explicit consent (%j)', async (useLlm, calls) => {
+    const buildTasks = vi.fn(() => []);
+    const complete = vi.fn(async () => ({ results: new Map() }));
+    const page = { status: 'completed', cacheIndex: 0, url: 'https://example.org/' };
+    await proposeAcrossPages({
+      scan: { id: 'site', pages: [page] },
+      sourceCache: new Map([['site#0', { source: HTML }]]),
+      llm: { enabled: true },
+      useLlm,
+      buildTasks,
+      complete,
+    });
+    expect(buildTasks).toHaveBeenCalledTimes(calls);
+    expect(complete).toHaveBeenCalledTimes(calls);
+  });
+
   it('keeps patches identical when the LLM is off or useLlm is false', async () => {
     const none = setup({ env: { LLM_PROVIDER: 'none' } });
     const mock = setup({ env: { LLM_PROVIDER: 'mock' } });

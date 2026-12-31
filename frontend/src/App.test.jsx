@@ -526,6 +526,10 @@ describe('repairs', () => {
     vi.stubGlobal('fetch', fetch);
     renderApp();
     await pasteAndScan();
+    const optIn = await screen.findByRole('checkbox', { name: 'Use AI drafts' });
+    expect(optIn).not.toBeChecked();
+    expect(optIn).toHaveAccessibleDescription(/HTML snippets, nearby text and images/);
+    fireEvent.click(optIn);
     fireEvent.click(await screen.findByRole('button', { name: 'Suggest fixes' }));
     expect(await screen.findByText('AI draft, needs review')).toBeInTheDocument();
     expect(screen.getByLabelText('Use AI drafts')).toBeChecked();

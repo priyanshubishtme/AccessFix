@@ -225,6 +225,8 @@ function FixBar({
             <input
               type="checkbox"
               checked={useAi}
+              disabled={busy}
+              aria-describedby="ai-draft-disclosure"
               onChange={(e) => onUseAi(e.target.checked)}
               className="size-4 accent-[var(--primary)]"
             />
@@ -257,6 +259,12 @@ function FixBar({
           </Button>
         )}
       </div>
+      {!llmOff && !llmPaused && (
+        <p id="ai-draft-disclosure" className="text-sm text-muted-foreground">
+          With AI drafts enabled, suggesting fixes may send HTML snippets, nearby text and images
+          to the configured AI provider. Leave it unchecked to use rules and templates only.
+        </p>
+      )}
       {llmOff && (
         <Alert tone="info" icon={Info} role="note">
           AI suggestions are off. Rule-based fixes still work.
@@ -379,10 +387,15 @@ function SectionNav({ items }) {
  * @param {{ scan: import('@/lib/api.js').Scan, health?: import('@/lib/api.js').Health | null,
  *   onNewScan?: () => void }} props
  */
-export function Results({ scan, health = null, onNewScan }) {
+export function Results(props) {
+  // Consent and the repair preview belong to one scan only.
+  return <ScanResults key={props.scan.id} {...props} />;
+}
+
+function ScanResults({ scan, health = null, onNewScan }) {
   const headingRef = useRef(null);
   const [severity, setSeverity] = useSeverityParam();
-  const [useAi, setUseAi] = useState(true);
+  const [useAi, setUseAi] = useState(false);
   const [activeId, setActiveId] = useState(null);
   const [highlightIds, setHighlightIds] = useState([]);
   const [colorFilter, setColorFilter] = useState(null);
@@ -556,7 +569,7 @@ export function Results({ scan, health = null, onNewScan }) {
       <FixBar
         scan={scan}
         repairs={repairs}
-        llmOff={health?.checks.llm === 'off'}
+        llmOff={!llmOn && !llmPaused}
         llmPaused={llmPaused}
         useAi={useAi}
         onUseAi={setUseAi}

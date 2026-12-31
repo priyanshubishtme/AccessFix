@@ -1,6 +1,7 @@
 import { shortHash } from '../../utils/hash.js';
 import { RULE_TEMPLATES } from '../scanner/templates/rules.js';
 import { createContext, manual } from './context.js';
+import { createSourceMapper } from './sourceMap.js';
 import {
   applyEdits,
   attrInsertPoint,
@@ -69,6 +70,7 @@ export function render(ctx, edits, css) {
  */
 export function proposeRepairs({ scan, source, violations }) {
   const ctx = createContext({ source, scan });
+  const mapSource = createSourceMapper(ctx);
   const createdAt = new Date().toISOString();
 
   return violations.map((v) => {
@@ -113,14 +115,18 @@ export function proposeRepairs({ scan, source, violations }) {
     const diff = unifiedDiff(source, after);
     const lines = changedLines(source, after);
     const isTemplate = proposal.strategy === 'template';
+    const target = v.node.target;
+    const kind = KIND[v.ruleId] ?? 'element';
+    const sourceLocation = mapSource({ kind, target }, proposal.mark);
     return {
       ...base,
       strategy: proposal.strategy,
       status: isTemplate ? 'needs-input' : 'proposed',
       confidence: proposal.confidence,
       patch: {
-        kind: KIND[v.ruleId] ?? 'element',
-        target: v.node.target,
+        kind,
+        target,
+        ...(sourceLocation && { sourceLocation }),
         before: lines.before,
         after: lines.after,
         diff,

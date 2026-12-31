@@ -5,6 +5,15 @@ import { TokenUsage } from './tokenUsage.js';
 export const Patch = z.object({
   kind: z.enum(['attribute', 'element', 'css', 'document']),
   target: Selector,
+  /** Suggested opening tag in the submitted HTML, using the diff's virtual filename. */
+  sourceLocation: z
+    .object({
+      source: z.literal('submitted-html'),
+      file: z.literal('index.html'),
+      line: z.number().int().positive(),
+      column: z.number().int().positive(),
+    })
+    .optional(),
   /** Only the changed source lines, before and after. */
   before: z.string(),
   after: z.string(),

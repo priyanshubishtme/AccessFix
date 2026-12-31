@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { createMemoryScanRepository } from '../src/repositories/memoryScanRepository.js';
 import { createOrchestrator } from '../src/services/orchestrator/index.js';
 import { AppError } from '../src/utils/errors.js';
+import { sha256 } from '../src/utils/hash.js';
 import { fakeLookup, fakeRaw, fakeScanner, testConfig } from './helpers.js';
 
 const OPTIONS = { includeAAA: false, includeBestPractice: true };
@@ -81,6 +82,57 @@ describe('orchestrator', () => {
     await orch.createScan(html('<p>a\u0000b</p>'));
     await orch.idle();
     expect(scanner.calls[0].input.html).toBe('<p>ab</p>');
+  });
+
+  describe('repair source provenance', () => {
+    const source = '<html><head></head><body>é\r\n  <img src="a.jpg"></body></html>';
+
+    async function propose(request, cachedSource) {
+      const scanner = fakeScanner(async (input) => ({
+        ...fakeRaw(),
+        source: cachedSource ?? input.html,
+      }));
+      const { orch } = setup({ scanner, lookup: fakeLookup({ 'example.org': ['93.184.216.34'] }) });
+      const { id } = await orch.createScan(request);
+      await orch.idle();
+      const scan = await orch.getScan(id);
+      const { repairs } = await orch.proposeRepairs(id, {});
+      expect(repairs[0].strategy).toBe('template');
+      return { scan, patch: repairs[0].patch };
+    }
+
+    it('maps unchanged input using the exact type-prefixed scan hash', async () => {
+      const { scan, patch } = await propose(html(source));
+      expect(scan.inputHash).toBe(sha256(`html\n${source}`));
+      expect(patch.sourceLocation).toEqual({
+        source: 'submitted-html',
+        file: 'index.html',
+        line: 2,
+        column: 3,
+      });
+    });
+
+    it('omits locations after NUL stripping even though the clean hash matches', async () => {
+      const { scan, patch } = await propose(html(`\u0000${source}`));
+      expect(scan.inputHash).toBe(sha256(`html\n${source}`));
+      expect(scan.input.bytes).toBe(Buffer.byteLength(source) + 1);
+      expect(patch).not.toHaveProperty('sourceLocation');
+    });
+
+    it.each([
+      ['injected base tag', source.replace('<head>', '<head><base href="https://example.org/">')],
+      ['same-byte-length rewrite', source.replace('a.jpg', 'b.jpg')],
+    ])('omits locations for a scanner %s', async (_, cachedSource) => {
+      const { patch } = await propose(html(source), cachedSource);
+      expect(patch).not.toHaveProperty('sourceLocation');
+    });
+
+    it('never maps a URL response to submitted HTML', async () => {
+      const input = { type: 'url', url: 'https://example.org/' };
+      const { scan, patch } = await propose({ input, options: OPTIONS }, source);
+      expect(scan.inputHash).toBe(sha256(`url\n${input.url}`));
+      expect(patch).not.toHaveProperty('sourceLocation');
+    });
   });
 
   it.each([

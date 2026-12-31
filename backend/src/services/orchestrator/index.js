@@ -3,7 +3,7 @@ import { createSourceCache } from '../../repositories/sourceCache.js';
 import { marksFor } from '../scanner/pins.js';
 import { createScanLog } from '../scanLog.js';
 import { AppError } from '../../utils/errors.js';
-import { sha256 } from '../../utils/hash.js';
+import { htmlInputHash, sha256 } from '../../utils/hash.js';
 import { resolveSafeUrl } from '../../utils/urlSafety.js';
 import { canWrite } from '../access/decide.js';
 import { executeCrawl } from '../crawl/execute.js';
@@ -319,12 +319,12 @@ export function createOrchestrator({
       }
       let scanInput;
       let publicInput;
-      let hashSource;
+      let inputHash;
       if (input.type === 'html') {
         const { clean, bytes } = prepareHtml(input.html, config.MAX_HTML_BYTES);
         scanInput = { type: 'html', html: clean };
         publicInput = { type: 'html', bytes };
-        hashSource = `html\n${clean}`;
+        inputHash = htmlInputHash(clean);
       } else {
         const { url } = await resolveSafeUrl(input.url, {
           allowPrivate: config.ALLOW_PRIVATE_URLS,
@@ -332,7 +332,7 @@ export function createOrchestrator({
         });
         scanInput = { type: 'url', url: url.href };
         publicInput = { type: 'url', url: url.href };
-        hashSource = `url\n${url.href}`;
+        inputHash = sha256(`url\n${url.href}`);
       }
       if (options?.crawl) {
         if (!actor) throw new AppError('AUTH_REQUIRED', 'Sign in to crawl a site.');
@@ -368,7 +368,7 @@ export function createOrchestrator({
         status: 'queued',
         stage: 'queued',
         input: publicInput,
-        inputHash: sha256(hashSource),
+        inputHash,
         options,
         violations: [],
         manualReview: [],

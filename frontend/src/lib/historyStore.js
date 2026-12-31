@@ -164,14 +164,7 @@ export function onHistoryStorage(event) {
   if (event.key === KEY || event.key === null) pending = null;
   if (event.key === PAUSED || event.key === null) pausedOverride = null;
   if ([KEY, PAUSED, null].includes(event.key) || event.key?.startsWith(MANUAL)) {
-    window.dispatchEvent(
-      new CustomEvent('accessfix:history', {
-        detail: {
-          key: event.key,
-          cleared: event.key === null || (event.key === KEY && event.newValue === null),
-        },
-      }),
-    );
+    window.dispatchEvent(new Event('accessfix:history'));
   }
 }
 

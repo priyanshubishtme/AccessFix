@@ -1,4 +1,4 @@
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { CircleCheck, Globe, Info, LoaderCircle, ShieldOff, Sparkles } from 'lucide-react';
 import { Alert } from '@/components/ui/alert.jsx';
 import { Button } from '@/components/ui/button.jsx';
@@ -6,7 +6,8 @@ import { ErrorPanel } from '@/components/ErrorPanel.jsx';
 import { useRepairs } from '@/hooks/useRepairs.js';
 import { useSeverityParam } from '@/hooks/useSeverityParam.js';
 import { getScan, pagesZipUrl } from '@/lib/api.js';
-import { canRememberChecks, updateHistory } from '@/lib/historyStore.js';
+import { useManualChecks } from '@/hooks/useManualChecks.js';
+import { updateHistory } from '@/lib/historyStore.js';
 import { Link } from '@/lib/Link.jsx';
 import { visualOn } from '@/lib/flags.js';
 import { buildPreviewModel, scrollIssueIntoPane } from '@/lib/markLayout.js';
@@ -323,33 +324,6 @@ function SecondaryDisclosure({ title, children }) {
       <div className="mt-4">{children}</div>
     </details>
   );
-}
-
-function useManualChecks(scanId) {
-  const key = `accessfix.manual.${scanId}`;
-  const [checked, setChecked] = useState(() => {
-    try {
-      return new Set(JSON.parse(localStorage.getItem(key) ?? '[]'));
-    } catch {
-      return new Set();
-    }
-  });
-  const toggle = useCallback(
-    (ruleId) =>
-      setChecked((prev) => {
-        const next = new Set(prev);
-        if (next.has(ruleId)) next.delete(ruleId);
-        else next.add(ruleId);
-        try {
-          if (canRememberChecks(scanId)) localStorage.setItem(key, JSON.stringify([...next]));
-        } catch {
-          /* private mode: the checklist still works for this visit */
-        }
-        return next;
-      }),
-    [key, scanId],
-  );
-  return [checked, toggle];
 }
 
 function SectionNav({ items }) {
@@ -764,7 +738,7 @@ function IssueSections({
       <Section
         id="manual-heading"
         title={`Needs manual review (${manual.length})`}
-        description="Automated checks could not decide on these. A person needs to look at them. They never count as passed or failed. Tick each one once you have checked it; the ticks stay in this browser."
+        description="Automated checks could not decide on these. A person needs to look at them. They never count as passed or failed. Tick each item after reviewing it. Checks are saved only when this browser can record history for this scan."
       >
         {manual.length === 0 ? (
           <p className="text-sm text-muted-foreground">Nothing flagged for manual review.</p>

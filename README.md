@@ -2,6 +2,10 @@
 
 Find accessibility issues in HTML, preview a repair and rescan the result before changing your site. Start with a pasted snippet, an uploaded site or a public URL. The scanner and rule-based fixes work without an AI key.
 
+**Where to start**
+
+Try the broken sample with AI disabled. Compare the markup before and after a repair, then check keyboard navigation and image descriptions manually. [Report a reproducible example](https://github.com/priyanshubishtme/AccessFix/issues/new/choose).
+
 **Try the sample first.** After [setup](#quick-start), open the broken sample and compare the original markup with the proposed changes. Check that each reported issue disappears on rescan. Review image descriptions, reading order and keyboard navigation yourself. A passing automated scan cannot establish full WCAG conformance.
 
 [Contribute a test case](CONTRIBUTING.md) · [How scoring works](docs/06-scoring-spec.md) · [Architecture](docs/03-architecture.md)

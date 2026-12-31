@@ -67,10 +67,10 @@ export const CreateRepairsBody = z
   .object({
     /** Omit to repair every open violation. */
     violationIds: z.array(Id).max(500).optional(),
-    /** false forces deterministic + template only, even when an LLM is configured. */
-    useLlm: z.boolean().default(true),
+    /** Only an explicit true allows sending page content to the configured AI provider. */
+    useLlm: z.boolean().default(false),
   })
-  .default({ useLlm: true });
+  .default({ useLlm: false });
 
 const count = z.number().int().nonnegative();
 

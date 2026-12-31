@@ -138,7 +138,6 @@ export function createLlmGateway(config, deps = {}) {
       { role: 'system', content: SYSTEM_PROMPT },
       { role: 'user', content: userContent(items, repairJson) },
     ];
-    let lastErr;
     for (let attempt = 0; attempt <= 3; attempt += 1) {
       try {
         const res = await provider.chat({ model, messages, maxTokens: MAX_OUTPUT_TOKENS });
@@ -160,7 +159,6 @@ export function createLlmGateway(config, deps = {}) {
         logger?.debug?.({ model, items: items.length, used }, 'llm call');
         return { kind: 'ok', text: res.text, model: res.model, used };
       } catch (err) {
-        lastErr = err;
         if (err?.status === 429) totals.count429 += 1;
         const retryable =
           err?.status === 429 ||
@@ -168,14 +166,15 @@ export function createLlmGateway(config, deps = {}) {
           err?.name === 'AbortError';
         if (!retryable || attempt === 3) {
           circuit.failure();
-          logger?.warn?.({ err: err?.message, status: err?.status }, 'llm call failed');
+          // Provider errors may echo page content. Log only numeric HTTP status.
+          const status = Number.isInteger(err?.status) ? err.status : undefined;
+          logger?.warn?.({ status }, 'llm call failed');
           return { kind: 'error', est: 0 };
         }
         await wait(backoffMs(attempt, parseRetryAfter(err)));
       }
     }
     circuit.failure();
-    logger?.warn?.({ err: lastErr?.message }, 'llm call failed');
     return { kind: 'error', est: 0 };
   }
 

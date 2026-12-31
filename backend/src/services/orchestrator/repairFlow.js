@@ -69,7 +69,7 @@ const tally = (repairs, scansRun) => ({
 export function createRepairFlow({ repo, sourceCache, verifier, logger, emptyTokens, llm, config, onEvent }) {
   return {
     /** Propose one repair per issue and verify every automatic one in an offline re-scan. */
-    async proposeRepairs(scanId, { violationIds, useLlm = true }, { ip = 'local', plan } = {}) {
+    async proposeRepairs(scanId, { violationIds, useLlm = false }, { ip = 'local', plan } = {}) {
       const started = Date.now();
       onEvent?.(scanId, 'patch', 'Building repairs');
       const { scan, cached } = await load(repo, sourceCache, scanId);

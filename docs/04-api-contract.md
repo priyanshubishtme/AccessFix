@@ -90,9 +90,9 @@ CreateScanBody = z.object({
 CreateRepairsBody = z
   .object({
     violationIds: z.array(Id).max(500).optional(), // omit = all open violations
-    useLlm: z.boolean().default(true), // false = deterministic + template only
+    useLlm: z.boolean().default(false), // false = deterministic + template only
   })
-  .default({ useLlm: true });
+  .default({ useLlm: false });
 
 // POST /scans/:id/verify
 VerifyBody = z.object({

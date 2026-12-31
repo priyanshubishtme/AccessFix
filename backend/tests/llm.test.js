@@ -1,6 +1,7 @@
 import pino from 'pino';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
+import { CreateRepairsBody } from '../src/schemas/api.js';
 import { UsageResponse } from '../src/schemas/index.js';
 import { loadConfig } from '../src/config/env.js';
 import { createMemoryScanRepository } from '../src/repositories/memoryScanRepository.js';
@@ -76,6 +77,29 @@ describe('LLM gateway', () => {
     image: null,
     repairIds: ['r1', 'r2'],
   };
+
+  it('requires explicit AI opt-in even when the request body is absent', () => {
+    expect(CreateRepairsBody.parse(undefined).useLlm).toBe(false);
+    expect(CreateRepairsBody.parse({}).useLlm).toBe(false);
+    expect(CreateRepairsBody.parse({ useLlm: true }).useLlm).toBe(true);
+  });
+
+  it('keeps provider error text out of warnings', async () => {
+    const warnings = [];
+    const gw = createLlmGateway(testConfig({ LLM_PROVIDER: 'mock' }), {
+      logger: { warn: (...args) => warnings.push(args) },
+      provider: {
+        name: 'mock',
+        enabled: true,
+        async chat() {
+          throw Object.assign(new Error('private snippet'), { status: 400 });
+        },
+      },
+    });
+    await gw.complete([task]);
+    expect(warnings).toContainEqual([{ status: 400 }, 'llm call failed']);
+    expect(JSON.stringify(warnings)).not.toContain('private snippet');
+  });
 
   it('mock provider drafts words, counts tokens, and saves versus naive', async () => {
     const gw = createLlmGateway(testConfig({ LLM_PROVIDER: 'mock' }), { sleep: async () => {} });

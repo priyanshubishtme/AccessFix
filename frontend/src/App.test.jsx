@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App.jsx';
+import { setHistoryPaused, onHistoryStorage } from './lib/historyStore.js';
 import {
   completedScan,
   health,
@@ -396,6 +397,33 @@ describe('error states', () => {
     expect(screen.getByText(/round\(100 × \(1 − 40 \/ 105\)\) = 62/)).toBeInTheDocument();
     expect(screen.getAllByText('image-alt').length).toBeGreaterThan(0);
   });
+});
+
+it('keeps paused checklist edits private after recording resumes', async () => {
+  const key = 'accessfix.manual.s_1';
+  const scan = completedScan();
+  scan.manualReview.push({ ...scan.manualReview[0], id: 'm2', ruleId: 'label', title: 'Label review' });
+  vi.stubGlobal('fetch', mockApi({ scans: [scan] }));
+  localStorage.clear();
+  onHistoryStorage({ key: null });
+  try {
+    renderApp();
+    await pasteAndScan();
+    const first = await screen.findByRole('checkbox', { name: /by hand.*Contrast unclear/ });
+    const second = screen.getByRole('checkbox', { name: /by hand.*Label review/ });
+    setHistoryPaused(true);
+    fireEvent.click(first);
+    expect(localStorage.getItem(key)).toBeNull();
+    setHistoryPaused(false);
+    fireEvent.click(second);
+    expect(first).toBeChecked();
+    expect(JSON.parse(localStorage.getItem(key))).toEqual(['label']);
+    fireEvent.click(second);
+    expect(localStorage.getItem(key)).toBeNull();
+  } finally {
+    localStorage.clear();
+    onHistoryStorage({ key: null });
+  }
 });
 
 it('shows completed scans even when saving browser history exceeds quota', async () => {

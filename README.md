@@ -2,13 +2,7 @@
 
 Find accessibility issues in HTML, preview a repair and rescan the result before changing your site. Start with a pasted snippet, an uploaded site or a public URL. The scanner and rule-based fixes work without an AI key.
 
-**Where to start**
-
-Try the broken sample with AI disabled. Compare the markup before and after a repair, then check keyboard navigation and image descriptions manually. [Report a reproducible example](https://github.com/priyanshubishtme/AccessFix/issues/new/choose).
-
-**Try the sample first.** After [setup](#quick-start), open the broken sample and compare the original markup with the proposed changes. Check that each reported issue disappears on rescan. Review image descriptions, reading order and keyboard navigation yourself. A passing automated scan cannot establish full WCAG conformance.
-
-[Contribute a test case](CONTRIBUTING.md) · [How scoring works](docs/06-scoring-spec.md) · [Architecture](docs/03-architecture.md)
+[Quick start](#quick-start) · [Report a reproducible issue](https://github.com/priyanshubishtme/AccessFix/issues/new/choose) · [Contribute a test case](CONTRIBUTING.md) · [How scoring works](docs/06-scoring-spec.md) · [Architecture](docs/03-architecture.md)
 
 > **Status: demo-ready.** The app includes accounts, private scans, share links, the results
 > workbench, optional AI drafts, and verified repairs. Quotas are off unless
@@ -19,14 +13,13 @@ Try the broken sample with AI disabled. Compare the markup before and after a re
 
 Requirements:
 
-- Node 20.11+ and npm 10+ (see [`.nvmrc`](.nvmrc))
+- Node 24.15+ on the 24.x line and npm 10+ (see [`.nvmrc`](.nvmrc))
 - Chromium, installed by Playwright for scans and browser tests
 
 From PowerShell:
 
 ```powershell
-npm install
-Copy-Item .env.example .env       # optional; defaults are safe for local development
+npm ci
 npm run browsers:install          # one-time Playwright Chromium download
 npm run dev                       # API:4000 and web:5173
 ```
@@ -34,7 +27,12 @@ npm run dev                       # API:4000 and web:5173
 Open [http://localhost:5173](http://localhost:5173). The header should say **API online**.
 Select **Try the broken sample** to scan [`samples/broken-sample.html`](samples/broken-sample.html),
 then choose **Suggest fixes** and **Apply verified fixes**. The score should rise while
-placeholder values, such as image alt text, remain for manual completion.
+placeholder values, such as image alt text, remain for manual completion. Check reading order,
+keyboard navigation and image descriptions manually. Automated checks alone cannot establish WCAG conformance.
+
+AI drafts are off by default. With a provider configured, selecting **Use AI drafts** before
+**Suggest fixes** can send HTML snippets, nearby text and images to that provider. Consent resets
+for each scan. Leave the checkbox clear to use local rules and templates.
 
 Check the API independently at [http://localhost:4000/health](http://localhost:4000/health).
 The optional smoke test checks health, a scan, and a report:

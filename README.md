@@ -1,12 +1,10 @@
 # AccessFix
 
-> Accessibility auditing that ships verified source fixes, not overlays.
+Find accessibility issues in HTML, preview a repair and rescan the result before changing your site. Start with a pasted snippet, an uploaded site or a public URL. The scanner and rule-based fixes work without an AI key.
 
-Paste HTML, upload a small site, scan a public URL, or crawl one host. AccessFix finds WCAG 2.2
-AA issues in plain language, applies **real source fixes** in an isolated preview, and verifies
-the before/after result. The deterministic workflow works with the LLM turned off.
+**Try the sample first.** After [setup](#quick-start), open the broken sample and compare the original markup with the proposed changes. Check that each reported issue disappears on rescan. Review image descriptions, reading order and keyboard navigation yourself. A passing automated scan cannot establish full WCAG conformance.
 
-Hackathon problem statement PS 11: "Web Accessibility Auditor + Fix-Suggester".
+[Contribute a test case](CONTRIBUTING.md) · [How scoring works](docs/06-scoring-spec.md) · [Architecture](docs/03-architecture.md)
 
 > **Status: demo-ready.** The app includes accounts, private scans, share links, the results
 > workbench, optional AI drafts, and verified repairs. Quotas are off unless
@@ -228,3 +226,12 @@ The score covers automated checks only. It is not a WCAG conformance claim. See
 [docs/06-scoring-spec.md](docs/06-scoring-spec.md).
 
 See [docs/03-architecture.md](docs/03-architecture.md), [docs/10-deploy.md](docs/10-deploy.md), [docs/11-demo-script.md](docs/11-demo-script.md), and [docs/12-phase-b.md](docs/12-phase-b.md).
+
+
+## Project history
+
+AccessFix grew from hackathon problem PS 11, Web Accessibility Auditor + Fix-Suggester. The [PS 11 edition](https://github.com/priyanshubishtme/zen-coders) preserves a separate implementation.
+
+## License
+
+The [MIT license](LICENSE) covers original source code by Priyanshu Bisht. It excludes artwork, fonts, media, datasets, model files and third-party code. Those materials retain their respective terms.

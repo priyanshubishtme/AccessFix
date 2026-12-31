@@ -355,7 +355,6 @@ The results view uses a sticky score and issue summary, with the screenshot work
 
 ## 8. Future scope
 
-Source mapping is still a stub: `backend/src/services/repair/sourceMap.js` returns `null`.
 The crawler, SPA wait, authenticated scan, and keyboard walk shipped in Phase B.
 [`docs/12-phase-b.md`](docs/12-phase-b.md) is the contract. Scans saved before that have no
 owner and stay capability links. Nothing moves them onto an account.
@@ -387,11 +386,23 @@ That scans the **rendered** HTML. It still does not open `Button.jsx`.
 
 ### 8.4 Showing the React source, not only the HTML
 
-`mapPatchToSource()` is the seam. Order of work:
+An optional `patch.sourceLocation` points to the target's opening tag in the HTML submitted
+to the API. For example, `{"source":"submitted-html","file":"index.html","line":3,"column":5}`
+uses one-based parser coordinates. `index.html` is the diff's virtual filename. AccessFix
+does not know the local filename or undo client-side changes such as inlining CSS.
+The suggestion is for review only and does not identify every edit in a multi-edit patch.
 
-1. Static HTML: the patch already matches the file. Show the diff we have. This is today.
-2. Dev builds: read React `_debugSource` or a babel plugin that adds file and line. Return `{ file, line, column }` on the patch. The UI shows “this came from `Header.jsx:40`” as a suggestion. We do not write the file.
-3. Production bundles: source maps and heuristics. Easy to point at the wrong file, so it stays a suggestion, never an auto-commit.
+The cached HTML must match both the original UTF-8 byte count and the scan hash
+(`sha256("html\n" + clean)`). NUL stripping, injected base tags, unknown provenance,
+URL responses and crawls therefore get no suggestion. The selector must resolve uniquely
+to the explicit element marked by the fixer. Ambiguous, missing, implicit, iframe and
+shadow targets, CSS patches and unmarked insertions are skipped. Dynamic DOM changes
+can still affect selector identity. Framework and production source maps remain future work.
+
+Future work can extend `mapPatchToSource()` in two stages.
+
+1. Dev builds: read React `_debugSource` or a babel plugin that adds file and line. Return `{ file, line, column }` on the patch. The UI shows “this came from `Header.jsx:40`” as a suggestion. We do not write the file.
+2. Production bundles: source maps and heuristics. Easy to point at the wrong file, so it stays a suggestion, never an auto-commit.
 
 A later `patchFormat: "jsx"` would emit a component edit. Until then the download is HTML and CSS.
 

@@ -85,7 +85,7 @@ unit test can run the whole API with a fake browser.
 
 | Choice                          | Why                                                                       |
 | ------------------------------- | ------------------------------------------------------------------------- |
-| Node 20.11+ (`.nvmrc` is 20)    | Current LTS line, native `fetch`, ESM.                                    |
+| Node 24.15+ (24.x recommended)    | Matches CI and the locked test dependencies.                                    |
 | npm workspaces                  | `backend` and `frontend` install together. One `npm run dev` starts both. |
 | ES modules (`"type": "module"`) | Matches the Node and Vite defaults. No compile step on the API.           |
 | `concurrently`                  | Runs the API watcher and Vite in one terminal.                            |
@@ -161,8 +161,8 @@ unit test can run the whole API with a fake browser.
 | shadcn/ui, JavaScript (`components.json` has `tsx: false`) | Accessible button, tabs, badge, and alert primitives without adopting TypeScript for this repo.                                                                                           |
 | No web fonts                                               | The system UI font and a monospace stack. Nothing extra to download, and the self-scan cannot fail on a font request.                                                                     |
 | No react-router                                            | Four routes. `lib/path.js` listens to the History API. `Link.jsx` is a normal `<a>` that does an in-app navigation on a left click, and still works with open-in-new-tab.                 |
-| Recharts                                                   | The history page draws score over time. A data table under the chart carries the same numbers, because a chart alone is not accessible.                                                   |
-| `localStorage` key `accessfix.history.v1`                  | There are no accounts. The browser remembers scan ids it created. The server will not list “everyone’s scans.”                                                                            |
+| ScoreTrend                                                   | The history page draws score over time. A data table under the chart carries the same numbers, because a chart alone is not accessible.                                                   |
+| `localStorage` key `accessfix.history.v1`                  | Browser history is separate from accounts. Pause recording or clear saved IDs and checklists on shared devices.                                                                            |
 | jsdom + Testing Library + Vitest                           | UI tests without a browser. Real Chromium tests live in the backend and scan the built UI.                                                                                                |
 | ESLint 9 + `eslint-plugin-jsx-a11y`                        | The product’s own UI has to pass the kind of checks it sells.                                                                                                                             |
 
@@ -274,10 +274,10 @@ The UI route `/scans/:id/report` is our app, not that file. It fetches the JSON 
 
 ### 4.5 History
 
-1. When a scan finishes or fails, `useScan` writes `{ id, createdAt, score, label }` into `localStorage` (last 50).
+1. Unless paused, history keeps the last 50 scan IDs, timestamps, input types and scores. Titles and URLs are excluded. A failed storage write falls back to memory.
 2. `/history` reads those ids and calls `GET /scans?ids=...`.
 3. Unknown or expired ids are omitted. There is no route that returns every scan in the database. That would leak other people’s work on a shared MongoDB.
-4. If at least two scans have a score, Recharts draws a line and a table lists the same scores.
+4. If at least two scans have a score, ScoreTrend draws an SVG chart and a table lists the same scores.
 
 ### 4.6 Health
 
@@ -351,7 +351,7 @@ The results column, after a scan, contains:
 
 Theme: System, Light, or Dark in the header. On load, `?theme=light` or `?theme=dark` wins for that visit (the self-scan uses both). Otherwise the saved `accessfix.theme` value is used, and if nothing is saved the operating system preference is used. Light and dark token pairs are unchanged and contrast-tested.
 
-The results view uses a sticky score and issue summary, with the screenshot workbench beside the issues on wide screens and stacked below it on narrow screens. Secondary panels start collapsed. The screenshot is the existing 1280×720 viewport capture; its full-screen comparison scales that shot and does not make a full-page capture. The comparison offers a slider, side-by-side, before-only, and after-only modes, plus zoom, pan, marks, severity filters, and issue navigation. Monaco opens only after “Show original and patched code”; its HTML editor and workers are bundled locally and lazy-loaded. Recharts is also lazy-loaded on History. `VITE_VISUAL=false` hides the workbench. The sandboxed patched-page preview is still there after Apply. Set `SCREENSHOTS=false` to skip capture; a failed shot never fails the scan.
+The results view uses a sticky score and issue summary, with the screenshot workbench beside the issues on wide screens and stacked below it on narrow screens. Secondary panels start collapsed. The screenshot is the existing 1280×720 viewport capture; its full-screen comparison scales that shot and does not make a full-page capture. The comparison offers a slider, side-by-side, before-only, and after-only modes, plus zoom, pan, marks, severity filters, and issue navigation. Monaco opens only after “Show original and patched code”; its HTML editor and workers are bundled locally and lazy-loaded. ScoreTrend is also lazy-loaded on History. `VITE_VISUAL=false` hides the workbench. The sandboxed patched-page preview is still there after Apply. Set `SCREENSHOTS=false` to skip capture; a failed shot never fails the scan.
 
 ## 8. Future scope
 
@@ -369,7 +369,7 @@ The workbench is the default results view. It does not change detection or repai
 - Screenshots are a viewport JPEG (1280×720 by default, quality 60, max 500 KB). The before shot is taken at the end of the scan. The after shot is taken from the patched HTML after Apply, in a new browser context, same viewport. Bytes live in the one-hour memory source cache, not in MongoDB. The scan record stores only `shots.before` / `shots.after`, `viewport`, and `marks`.
 - Marks are fractions of that viewport: a box around the element and a numbered badge outside it. `GET /scans/:id` still returns the score and issues. `GET /scans/:id/events` streams the log and the finished list is saved on the scan. `GET /scans/:id/source` returns the original HTML as `text/plain`.
 - Color filters and the name table explain the screenshot. They are not a second detector. A keyboard walk, when the scan recorded one, is listed with a confidence and with “1 control was” or “2 controls were”. It is not an axe violation. An empty list still says focus order was not captured. On a wide screen the preview and the issues sit side by side.
-- Monaco (`@monaco-editor/react`) and its HTML/editor workers load from the local build only after “Show original and patched code”. The landing page does not load them. Recharts loads only on History.
+- Monaco (`@monaco-editor/react`) and its HTML/editor workers load from the local build only after “Show original and patched code”. The landing page does not load them. ScoreTrend loads only on History.
 
 Full-page screenshot capture is future work; the current comparison intentionally scales the existing viewport shot. Preview marks are anchored to the screenshot model and do not inject into the customer’s HTML.
 
